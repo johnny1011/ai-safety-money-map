@@ -2,16 +2,17 @@
 // Computes clean multi-column node heights, ribbon Bézier paths, and interactive upstream/downstream highlighting.
 
 window.renderSankey = function renderSankey(containerEl, dataset, themePalette, onHover) {
-  const width = Math.max(880, containerEl.clientWidth || 1040);
-  const height = 520;
-  const padTop = 44;
-  const padBottom = 26;
-  const padX = 16;
+  const width = Math.max(1060, containerEl.clientWidth || 1100);
+  const height = 560;
+  const padTop = 46;
+  const padBottom = 28;
+  const padLeft = 16;
+  const padRight = 235;
   const nodeWidth = 18;
-  const nodeGap = 18;
+  const nodeGap = 26;
 
   const numCols = dataset.columns.length;
-  const colSpacing = (width - padX * 2 - nodeWidth) / (numCols - 1);
+  const colSpacing = (width - padLeft - padRight - nodeWidth) / (numCols - 1);
 
   // Clone nodes and compute totals
   const nodesMap = {};
@@ -48,22 +49,30 @@ window.renderSankey = function renderSankey(containerEl, dataset, themePalette, 
     if (scale < pxPerUnit) pxPerUnit = scale;
   });
 
-  // Position nodes vertically (centered per column)
+  // Position nodes vertically (centered per column, min height 14px so labels breathe)
   cols.forEach((colNodes, cIdx) => {
-    const totalNodesH = colNodes.reduce((acc, n) => acc + Math.max(10, n.value * pxPerUnit), 0);
+    const totalNodesH = colNodes.reduce((acc, n) => acc + Math.max(14, n.value * pxPerUnit), 0);
     const totalH = totalNodesH + Math.max(0, colNodes.length - 1) * nodeGap;
     let y = padTop + (availH - totalH) / 2;
-    const x = padX + cIdx * colSpacing;
+    const x = padLeft + cIdx * colSpacing;
 
     colNodes.forEach((n) => {
       n.x = x;
       n.y = y;
-      n.h = Math.max(10, n.value * pxPerUnit);
+      n.h = Math.max(14, n.value * pxPerUnit);
       n.w = nodeWidth;
       n.outOffset = 0;
       n.inOffset = 0;
       y += n.h + nodeGap;
     });
+
+    // Enforce minimum 34px vertical spacing between label centers so small nodes never touch
+    for (let i = 0; i < colNodes.length; i++) {
+      colNodes[i].labelY = colNodes[i].y + colNodes[i].h / 2;
+      if (i > 0 && colNodes[i].labelY - colNodes[i - 1].labelY < 34) {
+        colNodes[i].labelY = colNodes[i - 1].labelY + 34;
+      }
+    }
   });
 
   // Sort links within each node by target/source Y to minimize crossings
@@ -111,11 +120,11 @@ window.renderSankey = function renderSankey(containerEl, dataset, themePalette, 
 
   // Column headers
   dataset.columns.forEach((colLabel, i) => {
-    const tx = padX + i * colSpacing + (i === numCols - 1 ? nodeWidth : 0);
+    const tx = padLeft + i * colSpacing;
     const text = document.createElementNS(ns, 'text');
     text.setAttribute('x', tx);
     text.setAttribute('y', 20);
-    text.setAttribute('text-anchor', i === numCols - 1 ? 'end' : 'start');
+    text.setAttribute('text-anchor', 'start');
     text.setAttribute('class', 'col-header');
     text.textContent = colLabel.toUpperCase();
     svg.appendChild(text);
@@ -181,11 +190,10 @@ window.renderSankey = function renderSankey(containerEl, dataset, themePalette, 
     rect.setAttribute('fill', colorFor(n.group));
     g.appendChild(rect);
 
-    // Label placement: left of node for last column, right of node for others
-    const isLast = n.col === numCols - 1;
-    const lx = isLast ? n.x - 10 : n.x + n.w + 10;
-    const anchor = isLast ? 'end' : 'start';
-    const midY = n.y + n.h / 2;
+    // Label placement: always to the right of every node (last column uses padRight margin)
+    const lx = n.x + n.w + 10;
+    const anchor = 'start';
+    const midY = n.labelY;
 
     const title = document.createElementNS(ns, 'text');
     title.setAttribute('x', lx);
