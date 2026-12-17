@@ -186,7 +186,7 @@ window.renderSankey = function renderSankey(containerEl, dataset, themePalette, 
     rect.setAttribute('y', n.y);
     rect.setAttribute('width', n.w);
     rect.setAttribute('height', n.h);
-    rect.setAttribute('rx', 3);
+    rect.setAttribute('rx', 1);
     rect.setAttribute('fill', colorFor(n.group));
     g.appendChild(rect);
 
