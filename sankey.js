@@ -7,7 +7,7 @@ window.renderSankey = function renderSankey(containerEl, dataset, themePalette, 
   const padTop = 46;
   const padBottom = 28;
   const padLeft = 16;
-  const padRight = 235;
+  const padRight = 258;
   const nodeWidth = 18;
   const nodeGap = 26;
 
