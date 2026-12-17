@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="editorial">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Where Does AI Safety Money Actually Go? — Interactive Sankey Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --radius: 12px;
+      --transition: 180ms ease;
+    }
+
+    /* DESIGN 1: Editorial Light (FT / Roots of Progress / Substack Feature) */
+    [data-theme="editorial"] {
+      --bg: #FAF7F2;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EDE3;
+      --border: #E4DACB;
+      --text: #1E1B18;
+      --text-muted: #655C52;
+      --accent: #B84A27;
+      --accent-soft: rgba(184, 74, 39, 0.10);
+      --font-display: 'Newsreader', Georgia, serif;
+      --font-body: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --link-opacity: 0.36;
+      --link-active: 0.78;
+      --shadow: 0 2px 14px rgba(30, 27, 24, 0.05);
+    }
+
+    /* DESIGN 2: Dark Terminal (Bloomberg / Stripe / X Screenshot) */
+    [data-theme="dark"] {
+      --bg: #0B0F17;
+      --surface: #121826;
+      --surface-alt: #182134;
+      --border: #24304A;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --accent: #38BDF8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --font-display: 'Inter', -apple-system, sans-serif;
+      --font-body: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --link-opacity: 0.32;
+      --link-active: 0.85;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    /* DESIGN 3: Clean Minimal (Our World in Data / Linear) */
+    [data-theme="minimal"] {
+      --bg: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-alt: #F8FAFC;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.09);
+      --font-display: 'Inter', -apple-system, sans-serif;
+      --font-body: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --link-opacity: 0.30;
+      --link-active: 0.76;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: 1.55;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    /* Top design switcher bar */
+    .design-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .design-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .design-label {
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .pill-group {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .pill-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: var(--font-body);
+      transition: all var(--transition);
+    }
+    .pill-btn:hover { color: var(--text); }
+    .pill-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+    [data-theme="dark"] .pill-btn.active { color: #0B0F17; font-weight: 600; }
+
+    .repo-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+    }
+    .repo-link:hover { color: var(--accent); text-decoration: underline; }
+
+    /* Main container */
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 34px 24px 72px;
+    }
+
+    header.hero {
+      max-width: 780px;
+      margin-bottom: 28px;
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3.6vw, 2.9rem);
+      line-height: 1.12;
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+    .lead {
+      font-size: 16.5px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Key stats strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 26px 0;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Chart card */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 26px;
+    }
+    .chart-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .chart-title {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 600;
+      margin: 0 0 4px;
+    }
+    .chart-sub {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .sankey-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding: 6px 0;
+    }
+
+    /* SVG styles */
+    .col-header {
+      fill: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+    .node-label {
+      fill: var(--text);
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .node-sub {
+      fill: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      pointer-events: none;
+    }
+    .sankey-link {
+      opacity: var(--link-opacity);
+      transition: opacity 140ms ease;
+      cursor: pointer;
+    }
+    .sankey-link.active { opacity: var(--link-active); }
+    .sankey-link.dim { opacity: 0.06; }
+
+    .sankey-node { cursor: pointer; transition: opacity 140ms ease; }
+    .sankey-node.dim { opacity: 0.28; }
+
+    /* Honest Verdict / Thesis Stress-Test Grid */
+    .verdict-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .verdict-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .verdict-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .verdict-card h3 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      margin: 0 0 8px;
+    }
+    .verdict-card p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Methodology */
+    details.method {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+    details.method summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+    }
+    details.method ul {
+      margin: 10px 0 0;
+      padding-left: 18px;
+    }
+    details.method li { margin-bottom: 6px; }
+
+    /* Floating Tooltip */
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      max-width: 320px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 110ms ease, transform 110ms ease;
+      font-size: 13px;
+    }
+    .tooltip.show { opacity: 1; transform: translateY(0); }
+    .tt-title { font-weight: 700; margin-bottom: 3px; }
+    .tt-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .tt-detail { color: var(--text-muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="design-bar">
+    <div class="design-bar-left">
+      <span class="design-label">Design Style:</span>
+      <div class="pill-group" id="themeSwitcher">
+        <button class="pill-btn active" data-theme="editorial">1. Editorial (FT / Roots of Progress)</button>
+        <button class="pill-btn" data-theme="dark">2. Dark Terminal (Bloomberg / X)</button>
+        <button class="pill-btn" data-theme="minimal">3. Clean Minimal (OWID)</button>
+      </div>
+    </div>
+    <a class="repo-link" href="https://github.com/johnny1011/ai-safety-money-map" target="_blank" rel="noopener">github.com/johnny1011/ai-safety-money-map ↗</a>
+  </div>
+
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">AI Safety Funding Map · 2025–2026 Data</div>
+      <h1>Where does AI safety money actually come from—and where does it go?</h1>
+      <p class="lead">
+        Over $500M in philanthropic money is now flowing into AI safety. Flip between <strong>Dollars</strong>, <strong>Grant Count</strong>, and the <strong>MATS Talent Funnel</strong> to see whether the field is really missing a pre-seed layer—or just looks top-heavy like venture capital.
+      </p>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-num">2 donors</div>
+        <div class="stat-label">Dustin Moskovitz (+ Cari Tuna) &amp; Jaan Tallinn back ~95%+ of mapped philanthropic dollars</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">90.8%</div>
+        <div class="stat-label">Share of SFF (2025–2026) dollars in $250k+ checks—only 0.6% went under $50k</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">~43% of bets</div>
+        <div class="stat-label">Flip to <em>count</em>: sub-$50k micro-grants are &lt;4% of dollars, but ~43% of all individual bets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">29% → 5.3%</div>
+        <div class="stat-label">Drop in MATS alumni working as independent researchers (2024 vs. late 2026)</div>
+      </div>
+    </section>
+
+    <section class="chart-card">
+      <div class="chart-top">
+        <div>
+          <h2 class="chart-title" id="chartTitle">Where AI Safety Philanthropy Flows (By Dollars)</h2>
+          <p class="chart-sub" id="chartSub">Hover any node or ribbon to trace upstream donors and downstream destinations.</p>
+        </div>
+        <div class="pill-group" id="viewSwitcher">
+          <button class="pill-btn active" data-view="dollars">By Dollars ($465M+)</button>
+          <button class="pill-btn" data-view="counts">By Grant Count (~770)</button>
+          <button class="pill-btn" data-view="mats">MATS Talent Funnel</button>
+        </div>
+      </div>
+      <div class="sankey-wrap" id="sankeyContainer"></div>
+    </section>
+
+    <section class="verdict-grid">
+      <div class="verdict-card">
+        <span class="verdict-tag">What holds up</span>
+        <h3>Extreme donor concentration &amp; shrinking independents</h3>
+        <p>Two billionaires (Moskovitz and Tallinn) supply the vast majority of external AI safety philanthropy. Meanwhile, LTFF wound down in Aug 2026, and independent researchers dropped from 29% to 5.3% of MATS alumni.</p>
+      </div>
+      <div class="verdict-card">
+        <span class="verdict-tag">What's too simple</span>
+        <h3>"Almost no pre-seed" is half-wrong by count</h3>
+        <p>In VC, one $30M Series C follow-on equals 1,000 × $30k seed checks. Dollar charts always look top-heavy. By <em>grant count</em>, Manifund (~310 grants) and new SFF orgs (82 in 2026) still make hundreds of smaller bets.</p>
+      </div>
+      <div class="verdict-card">
+        <span class="verdict-tag">The real question</span>
+        <h3>Is the pre-seed funnel wide enough for a $500M field?</h3>
+        <p>Big follow-ons aren't the villain, and MATS isn't the villain. The real question is whether ~3–4% of dollars in fast, low-barrier bets (plus prizes/outsiders) is enough to discover new paradigms outside the frontier labs.</p>
+      </div>
+    </section>
+
+    <details class="method">
+      <summary>Sources &amp; Methodology (Exact Parsed vs. Published Estimates)</summary>
+      <ul>
+        <li><strong>SFF (exact parsed):</strong> 2025 ($34.33M, 88 grants) + 2026 ($63.14M, 115 grants) S-Process recommendation tables. 2026 funded by Jaan Tallinn ($34.1M) and Dustin Moskovitz ($29.0M).</li>
+        <li><strong>LTFF / EA Funds (exact parsed):</strong> 2025 ($1.16M) + 2026 ($0.69M), 33 grants total (down from 137 grants / $5.4M in 2024) before winding down in August 2026.</li>
+        <li><strong>Coefficient Giving (published baseline):</strong> ~$351M committed in 2025 across transformative AI &amp; technical safety (scaling further in 2026). Check-size split across mega/mid/pipeline/small buckets is estimated from published grant reports and RFPs until full CSV export is added.</li>
+        <li><strong>Manifund (reported):</strong> ~$15.1M across ~300+ regrants and micro-grants (2025–2026).</li>
+        <li><strong>MATS Talent Funnel:</strong> MATS Nov 2026 alumni report (n=494), full 199-mentor census on matsprogram.org, and unbiased random sample (n=25) of MATS 8.0 scholars.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="tooltip" id="tooltip">
+    <div class="tt-title" id="ttTitle"></div>
+    <div class="tt-val" id="ttVal"></div>
+    <div class="tt-detail" id="ttDetail"></div>
+  </div>
+
+  <script src="data/funding-data.js"></script>
+  <script src="sankey.js"></script>
+  <script>
+    const PALETTES = {
+      editorial: {
+        donor:    '#2C4A52',
+        funder:   '#B84A27',
+        vehicle:  '#7A6C5D',
+        shotgun:  '#2D8A68',
+        dest:     '#3B5998',
+        dest_lab: '#9B2C2C'
+      },
+      dark: {
+        donor:    '#38BDF8',
+        funder:   '#818CF8',
+        vehicle:  '#94A3B8',
+        shotgun:  '#34D399',
+        dest:     '#F59E0B',
+        dest_lab: '#F43F5E'
+      },
+      minimal: {
+        donor:    '#1E40AF',
+        funder:   '#2563EB',
+        vehicle:  '#64748B',
+        shotgun:  '#059669',
+        dest:     '#4F46E5',
+        dest_lab: '#DC2626'
+      }
+    };
+
+    let currentTheme = 'editorial';
+    let currentView = 'dollars';
+
+    const container = document.getElementById('sankeyContainer');
+    const titleEl = document.getElementById('chartTitle');
+    const subEl = document.getElementById('chartSub');
+    const tt = document.getElementById('tooltip');
+    const ttTitle = document.getElementById('ttTitle');
+    const ttVal = document.getElementById('ttVal');
+    const ttDetail = document.getElementById('ttDetail');
+
+    function handleHover(info) {
+      if (!info) {
+        tt.classList.remove('show');
+        return;
+      }
+      if (info.type !== 'move') {
+        ttTitle.textContent = info.title;
+        ttVal.textContent = `${info.value} · ${info.sub}`;
+        ttDetail.textContent = info.detail || '';
+        tt.classList.add('show');
+      }
+      const pad = 16;
+      const x = Math.min(window.innerWidth - tt.offsetWidth - pad, info.x + 14);
+      const y = Math.min(window.innerHeight - tt.offsetHeight - pad, info.y + 14);
+      tt.style.left = `${Math.max(pad, x)}px`;
+      tt.style.top = `${Math.max(pad, y)}px`;
+    }
+
+    function draw() {
+      const ds = window.FUNDING_DATA[currentView];
+      titleEl.textContent = ds.title;
+      subEl.textContent = ds.subtitle;
+      window.renderSankey(container, ds, PALETTES[currentTheme], handleHover);
+    }
+
+    document.getElementById('themeSwitcher').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-theme]');
+      if (!btn) return;
+      currentTheme = btn.dataset.theme;
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      document.querySelectorAll('#themeSwitcher .pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      draw();
+    });
+
+    document.getElementById('viewSwitcher').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-view]');
+      if (!btn) return;
+      currentView = btn.dataset.view;
+      document.querySelectorAll('#viewSwitcher .pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      draw();
+    });
+
+    window.addEventListener('resize', draw);
+    draw();
+  </script>
+</body>
+</html>
